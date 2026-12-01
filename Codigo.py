@@ -1,4 +1,5 @@
 import mysql.connector
+from numpy import prod
 conexion = mysql.connector.connect(
     host ="localhost",
     user = "root",
@@ -126,7 +127,69 @@ def eliminar_proveedor():
 
 #-------------------------------Zona de ventas-------------------------------
 
+def cobro():
+    try:
+        print("Zona de Cobro (Ventas)")
+        id_producto = int(input("Ingrese el ID del producto que desea vender: "))
+        cantidad_vendida = int(input("Ingrese la cantidad que desea vender: "))
+        id_empleado = int(input("Ingrese el ID del empleado que realiza la venta: "))
+        id_metodopago = int(input("Ingrese el ID del método de pago: "))
+    except ValueError:
+        print("Error! Por favor ingresa valores que sean válidos.")
+        return
 
+    cursor.execute("SELECT precio, cantidad FROM producto WHERE id_producto=%s", (id_producto,))
+    prod = cursor.fetchone() #prod es la variable que guarda lo que fetchone trae de la base
+    if not prod:
+        print("Error! Ese producto no existe.")
+        return
+    
+    precio = prod[0]
+    stock = prod[1]
+
+    if cantidad_vendida > stock:
+        print("Error! No hay suficiente stock.")
+        return
+    total = precio * cantidad_vendida
+
+    #fecha actual y es una función propia de MySQL.
+    orden_cobro = "INSERT INTO cobro (fecha_cobro, fecha_pagorealizado, total_pagar, id_empleado, id_metodopago) VALUES (CURDATE(), CURDATE(), %s, %s, %s)"
+    datos_cobro = (total, id_empleado, id_metodopago)
+    cursor.execute(orden_cobro, datos_cobro)
+    idcobro = cursor.lastrowid
+    orden_detalle = "INSERT INTO detallecobro (identificacion_cobro, id_producto, cantidad_vendida, subtotal) VALUES (%s, %s, %s, %s)"
+    datos_detalle = (id_cobro, id_producto, cantidad_vendida, total)
+    cursor.execute(orden_detalle, datos_detalle)
+
+    # 3. Restar del inventario
+    orden_stock = "UPDATE producto SET cantidad = cantidad - %s WHERE id_producto = %s"
+    cursor.execute(orden_stock, (cantidad_vendida, id_producto))
+
+    conexion.commit()
+    print(f"Cobro realizado con éxito! Folio: {id_cobro} | Total a pagar: ${total}")
+
+
+def ver_cobros():
+    orden = "SELECT * FROM cobro"
+    cursor.execute(orden)
+    cobros = cursor.fetchall()
+    print("Lista de cobros:\n")
+    for c in cobros:
+        print(f"\nFolio: {c[0]} | Fecha: {c[1]} | Total: ${c[3]} | Empleado: {c[4]} | Método Pago: {c[5]}")
+
+
+def eliminar_cobro():
+    try:
+        id_cobro = int(input("Folio (ID) del cobro a eliminar:\n "))
+    except ValueError:
+        print("Error! Por favor, ingrese un ID válido.")
+        return
+    # Primero se borra el detalle por la llave foránea, luego el cobro
+    cursor.execute("DELETE FROM detallecobro WHERE identificacion_cobro=%s", (id_cobro,))
+    cursor.execute("DELETE FROM cobro WHERE identificacion_cobro=%s", (id_cobro,))
+    conexion.commit()
+    print("Cobro eliminado con éxito.")
+    
 
 
 #-------------------------------Menú principal-------------------------------
@@ -134,7 +197,7 @@ while True:
     print("\n--- MENÚ PRINCIPAL ---")
     print("1. Gestionar productos")
     print("2. Proveedores")
-    print("3 Empleados")
+    print("3. Empleados")
     print("4. Zona de Cobro (Ventas)")
 
     opcion_principal = input("Elige una opción:\n").strip()
@@ -167,4 +230,28 @@ while True:
                 print("Opción no válida, intenta de nuevo.")
         
     elif opcion_principal == "2":
-        crear_proveedor()
+        while True:
+            print("\n--- MENÚ PROVEEDORES ---")
+            print("1. Crear proveedor")
+            print("2. Ver proveedores")
+            print("3. Modificar proveedor")
+            print("4. Eliminar proveedor")
+            print("5. Salir")
+
+            opcion_proveedor = input("Elige una opción:\n").strip()
+
+            if opcion_proveedor == "1":
+                crear_proveedor()
+            elif opcion_proveedor == "2":
+                ver_proveedores()
+            elif opcion_proveedor == "3":
+                modificar_proveedor()
+            elif opcion_proveedor == "4":
+                eliminar_proveedor()
+            elif opcion_proveedor == "5":
+                print("Saliendo del sistema...")
+                print("Ingresando al Menú principal...")
+                break
+            else:
+                print("Opción no válida, intenta de nuevo.")
+    elif opcion_principal == "3":
