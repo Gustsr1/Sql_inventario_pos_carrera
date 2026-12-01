@@ -120,9 +120,59 @@ def eliminar_proveedor():
 
 #-------------------------------Zona de empleados-------------------------------
 
+#Crear empleado 1
+def crear_empleado():
+    try:
+        nombre = input("Nombre del empleado: ")
+        puesto = input("Puesto del empleado: ")
+        telefono = input("Teléfono del empleado: ")
+        correo = input("Correo electrónico del empleado: ")
+    except ValueError:
+        print("Error! Por favor ingresa valores que sean válidos.")
+        return
+    orden = "INSERT INTO Empleado (nombre_empleado, puesto, telefono, correo) VALUES (%s, %s, %s, %s)"
+    datos = (nombre, puesto, telefono, correo)
+    cursor.execute(orden, datos)
+    conexion.commit()
+    print("Empleado creado con éxito con ID:", cursor.lastrowid)
 
+#Modificar empleado 2
+def ver_empleados():
+    orden = "SELECT * FROM Empleado"
+    cursor.execute(orden)
+    empleados = cursor.fetchall()
+    print("Lista de empleados:\n")
+    for e in empleados:
+        print(f"\nID: {e[0]} | Nombre: {e[1]} | Puesto: {e[2]} | Teléfono: {e[3]} | Correo: {e[4]}")
 
+#Eliminar empleado 3
+def modificar_empleado():
+    try:
+        id_empleado = int(input("Ingrese el ID del empleado que desea modificar: "))
+        nuevo_nombre = input("Ingrese el nuevo nombre del empleado: ")
+        nuevo_puesto = input("Ingrese el nuevo puesto del empleado: ")
+        nuevo_telefono = input("Ingrese el nuevo teléfono del empleado: ")
+        nuevo_correo = input("Ingrese el nuevo correo electrónico del empleado: ")
+    except ValueError:
+        print("Error! Por favor ingresa valores que sean válidos.")
+        return
+    orden = "UPDATE Empleado SET nombre_empleado=%s, puesto=%s, telefono=%s, correo=%s WHERE id_empleado=%s"
+    datos = (nuevo_nombre, nuevo_puesto, nuevo_telefono, nuevo_correo, id_empleado)
+    cursor.execute(orden, datos)
+    conexion.commit()
+    print("Empleado modificado con éxito.")
 
+#Eliminar empleado 4
+def eliminar_empleado():
+    try:
+        id_empleado = int(input("ID del empleado a eliminar:\n "))
+    except ValueError:
+        print("Error! Por favor, ingrese un ID válido.")
+        return
+    orden = "DELETE FROM Empleado WHERE id_empleado=%s"
+    cursor.execute(orden, (id_empleado,))
+    conexion.commit()
+    print("Empleado eliminado con éxito.")
 
 
 #-------------------------------Zona de ventas-------------------------------
@@ -255,3 +305,26 @@ while True:
             else:
                 print("Opción no válida, intenta de nuevo.")
     elif opcion_principal == "3":
+        while True:
+            print("\n--- MENÚ EMPLEADOS ---")
+            print("1. Crear empleado")
+            print("2. Ver empleados")
+            print("3. Modificar empleado")
+            print("4. Eliminar empleado")
+            print("5. Salir")
+
+            opcion_empleado = input("Elige una opción:\n").strip()
+
+            if opcion_empleado == "1":
+                crear_empleado()
+            elif opcion_empleado == "2":
+                ver_empleados()
+            elif opcion_empleado == "3":
+                modificar_empleado()
+            elif opcion_empleado == "4":
+                eliminar_empleado()
+            elif opcion_empleado == "5":
+                print("regresando al Menú principal...")
+                break
+            else:
+                print("Opción no válida, intenta de nuevo.")
