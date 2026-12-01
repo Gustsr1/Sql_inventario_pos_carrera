@@ -127,46 +127,63 @@ def eliminar_proveedor():
 
 #-------------------------------Zona de ventas-------------------------------
 
-def cobro():
+def crear_cobro():
     try:
-        print("Zona de Cobro (Ventas)")
-        id_producto = int(input("Ingrese el ID del producto que desea vender: "))
-        cantidad_vendida = int(input("Ingrese la cantidad que desea vender: "))
-        id_empleado = int(input("Ingrese el ID del empleado que realiza la venta: "))
-        id_metodopago = int(input("Ingrese el ID del método de pago: "))
+        id_empleado = int(input("ID del empleado: "))
+        id_metodopago = int(input("ID del método de pago: "))
     except ValueError:
         print("Error! Por favor ingresa valores que sean válidos.")
         return
 
-    cursor.execute("SELECT precio, cantidad FROM producto WHERE id_producto=%s", (id_producto,))
-    prod = cursor.fetchone() #prod es la variable que guarda lo que fetchone trae de la base
-    if not prod:
-        print("Error! Ese producto no existe.")
-        return
-    
-    precio = prod[0]
-    stock = prod[1]
+    # 1. Creamos el cobro primero con total en 0 para obtener su folio (id_cobro)
+    orden_cobro = "INSERT INTO cobro (fecha_cobro, fecha_pagorealizado, total_pagar, id_empleado, id_metodopago) VALUES (CURDATE(), CURDATE(), 0, %s, %s)"
+    cursor.execute(orden_cobro, (id_empleado, id_metodopago))
+    id_cobro = cursor.lastrowid
 
-    if cantidad_vendida > stock:
-        print("Error! No hay suficiente stock.")
-        return
-    total = precio * cantidad_vendida
+    total_final = 0
 
-    #fecha actual y es una función propia de MySQL.
-    orden_cobro = "INSERT INTO cobro (fecha_cobro, fecha_pagorealizado, total_pagar, id_empleado, id_metodopago) VALUES (CURDATE(), CURDATE(), %s, %s, %s)"
-    datos_cobro = (total, id_empleado, id_metodopago)
-    cursor.execute(orden_cobro, datos_cobro)
-    idcobro = cursor.lastrowid
-    orden_detalle = "INSERT INTO detallecobro (identificacion_cobro, id_producto, cantidad_vendida, subtotal) VALUES (%s, %s, %s, %s)"
-    datos_detalle = (id_cobro, id_producto, cantidad_vendida, total)
-    cursor.execute(orden_detalle, datos_detalle)
+    # 2. Ciclo para agregar todos los productos que quiera el cliente
+    while True:
+        try:
+            id_producto = int(input("\nID del producto a vender (escribe 0 para terminar la venta): "))
+            if id_producto == 0:
+                break
+            cantidad_vendida = int(input("Cantidad a vender: "))
+        except ValueError:
+            print("Error! Ingresa solo números.")
+            continue
 
-    # 3. Restar del inventario
-    orden_stock = "UPDATE producto SET cantidad = cantidad - %s WHERE id_producto = %s"
-    cursor.execute(orden_stock, (cantidad_vendida, id_producto))
+        cursor.execute("SELECT precio, cantidad FROM producto WHERE id_producto=%s", (id_producto,))
+        prod = cursor.fetchone()
 
+        if not prod:
+            print("Error! Ese producto no existe.")
+            continue
+
+        precio = prod[0]
+        stock = prod[1]
+
+        if cantidad_vendida > stock:
+            print("Error! No hay suficiente stock.")
+            continue
+
+        subtotal = precio * cantidad_vendida
+        total_final = total_final + subtotal
+
+        # Guardar este producto en detallecobro
+        orden_detalle = "INSERT INTO detallecobro (identificacion_cobro, id_producto, cantidad_vendida, subtotal) VALUES (%s, %s, %s, %s)"
+        cursor.execute(orden_detalle, (id_cobro, id_producto, cantidad_vendida, subtotal))
+
+        # Restar del inventario
+        orden_stock = "UPDATE producto SET cantidad = cantidad - %s WHERE id_producto = %s"
+        cursor.execute(orden_stock, (cantidad_vendida, id_producto))
+
+        print(f"Producto agregado! Subtotal: ${subtotal} | Total acumulado: ${total_final}")
+
+    # 3. Al terminar el ciclo, actualizamos el total final en el cobro y guardamos todo
+    cursor.execute("UPDATE cobro SET total_pagar = %s WHERE identificacion_cobro = %s", (total_final, id_cobro))
     conexion.commit()
-    print(f"Cobro realizado con éxito! Folio: {id_cobro} | Total a pagar: ${total}")
+    print(f"\n¡Cobro terminado! Folio: {id_cobro} | Total a pagar: ${total_final}")
 
 
 def ver_cobros():
@@ -255,3 +272,31 @@ while True:
             else:
                 print("Opción no válida, intenta de nuevo.")
     elif opcion_principal == "3":
+
+    elif opcion_principal == "4":
+        while True:
+            print("\n--- MENÚ COBROS ---")
+            print("1. Crear cobro")
+            print("2. Ver cobros")
+            print("3. Eliminar cobro")
+            print("4. Salir")
+
+            opcion_cobro = input("Elige una opción:\n").strip()
+
+            if opcion_cobro == "1":
+                crear_cobro()
+            elif opcion_cobro == "2":
+                ver_cobros()
+            elif opcion_cobro == "3":
+                eliminar_cobro()
+            elif opcion_cobro == "4":
+                print("Ingresando al Menú principal...")
+                break
+            else:
+                print("Opción no válida, intenta de nuevo.")
+
+    elif opcion_principal == "5":
+        print("Saliendo del sistema...")
+        break
+    else:
+        print("Opción no válida, intenta de nuevo.")
